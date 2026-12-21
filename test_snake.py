@@ -31,3 +31,12 @@ def test_tail_cell_is_free():
     g.snake = [(5, 5), (5, 4), (6, 4), (6, 5)]
     g.direction = "DOWN"; g.step()
     assert g.alive
+
+def test_layout_centers():
+    from snake import layout
+    # board 10x10 -> box 13 high, 22 wide in a 40x80 terminal
+    assert layout(40, 80, 10, 10) == ((40 - 13) // 2, (80 - 22) // 2)
+
+def test_layout_never_negative():
+    from snake import layout
+    assert layout(5, 10, 10, 10) == (0, 0)

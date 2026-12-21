@@ -55,15 +55,84 @@ KEYS = {
     curses.KEY_RIGHT: "RIGHT", ord("d"): "RIGHT",
 }
 
+COLORS = ("border", "head", "body", "food", "score")
+
+
+def init_colors():
+    """Return a name -> attribute map, or {} when the terminal has no colors."""
+    if not curses.has_colors():
+        return {}
+    curses.start_color()
+    try:
+        curses.use_default_colors()
+        bg = -1
+    except curses.error:
+        bg = curses.COLOR_BLACK
+    spec = {
+        "border": curses.COLOR_CYAN,
+        "head": curses.COLOR_GREEN,
+        "body": curses.COLOR_GREEN,
+        "food": curses.COLOR_RED,
+        "score": curses.COLOR_YELLOW,
+    }
+    attrs = {}
+    for i, (name, fg) in enumerate(spec.items(), start=1):
+        curses.init_pair(i, fg, bg)
+        attrs[name] = curses.color_pair(i)
+    attrs["head"] |= curses.A_BOLD
+    attrs["border"] |= curses.A_DIM
+    return attrs
+
+
+def layout(term_h, term_w, rows, cols):
+    """Top-left corner (row, col) that centers a board of rows x cols."""
+    box_h, box_w = rows + 3, cols * 2 + 2
+    top = max(0, (term_h - box_h) // 2)
+    left = max(0, (term_w - box_w) // 2)
+    return top, left
+
+
+def draw(stdscr, game, rows, cols, top, left, attrs):
+    def put(y, x, text, attr=0):
+        try:
+            stdscr.addstr(y, x, text, attr)
+        except curses.error:
+            pass
+
+    border, head, body = attrs.get("border", 0), attrs.get("head", 0), attrs.get("body", 0)
+    food, score = attrs.get("food", 0), attrs.get("score", 0)
+    width = cols * 2
+
+    title = f" Score: {game.score}    Arrows/WASD move, q quits "
+    put(top, left + max(0, (width + 2 - len(title)) // 2), title, score)
+    put(top + 1, left, "+" + "-" * width + "+", border)
+    for r in range(rows):
+        put(top + r + 2, left, "|" + " " * width + "|", border)
+    put(top + rows + 2, left, "+" + "-" * width + "+", border)
+    if game.food:
+        put(top + game.food[0] + 2, left + game.food[1] * 2 + 1, "()", food | curses.A_BOLD)
+    for i, (r, c) in enumerate(game.snake):
+        put(top + r + 2, left + c * 2 + 1, "@@" if i == 0 else "oo",
+            head if i == 0 else body)
+    stdscr.refresh()
+
 
 def run(stdscr):
     curses.curs_set(0)
     stdscr.nodelay(True)
-    h, w = stdscr.getmaxyx()
-    rows, cols = min(h - 3, 20), min((w - 2) // 2, 30)
-    game = Game(rows, cols)
+    attrs = init_colors()
+    game = Game(20, 30)
     tick = 0.12
     while game.alive:
+        term_h, term_w = stdscr.getmaxyx()
+        rows = min(max(term_h - 4, 5), 20)
+        cols = min(max((term_w - 4) // 2, 5), 30)
+        if (rows, cols) != (game.rows, game.cols):
+            fresh = Game(rows, cols)
+            fresh.snake, fresh.direction, fresh.score = game.snake, game.direction, game.score
+            fresh.food = fresh._place_food()
+            game = fresh
+        top, left = layout(term_h, term_w, rows, cols)
         start = time.time()
         while True:
             key = stdscr.getch()
@@ -75,16 +144,7 @@ def run(stdscr):
                 game.turn(KEYS[key])
         game.step()
         stdscr.erase()
-        stdscr.addstr(0, 0, f"Score: {game.score}   (q = quit)")
-        stdscr.addstr(1, 0, "+" + "-" * (cols * 2) + "+")
-        for r in range(rows):
-            stdscr.addstr(r + 2, 0, "|" + " " * (cols * 2) + "|")
-        if game.food:
-            stdscr.addstr(game.food[0] + 2, game.food[1] * 2 + 1, "()")
-        for i, (r, c) in enumerate(game.snake):
-            stdscr.addstr(r + 2, c * 2 + 1, "@@" if i == 0 else "oo")
-        stdscr.addstr(rows + 2, 0, "+" + "-" * (cols * 2) + "+")
-        stdscr.refresh()
+        draw(stdscr, game, rows, cols, top, left, attrs)
         time.sleep(max(0, tick - (time.time() - start)))
     return game.score
 
