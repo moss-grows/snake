@@ -59,3 +59,19 @@ def test_layout_centers():
 def test_layout_never_negative():
     from snake import layout
     assert layout(5, 10, 10, 10) == (0, 0)
+
+def test_two_quick_turns_cannot_reverse():
+    g = make(); g.turn("UP"); g.turn("DOWN"); g.step()
+    assert g.alive and g.direction == "UP"
+
+def test_win_sets_flag():
+    g = Game(3, 3, random.Random(1))
+    g.snake = [(1, 0), (1, 2), (2, 2), (2, 1), (2, 0), (0, 0), (0, 1), (0, 2)]
+    g.direction = "RIGHT"; g.food = (1, 1); g.step()
+    assert g.score == 1 and not g.alive and g.won and g.food is None
+
+def test_resize_keeps_snake_and_food_off_it():
+    g = make(); g.snake = [(9, 9), (9, 8), (9, 7)]; g.food = (0, 0)
+    g.resize(5, 5)
+    assert all(0 <= r < 5 and 0 <= c < 5 for r, c in g.snake)
+    assert g.food not in g.snake and len(g.snake) == 3
