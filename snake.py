@@ -117,22 +117,63 @@ def draw(stdscr, game, rows, cols, top, left, attrs):
     stdscr.refresh()
 
 
+def draw_game_over(stdscr, game, rows, cols, top, left, attrs):
+    score_attr = attrs.get("score", 0)
+    food_attr = attrs.get("food", 0) | curses.A_BOLD
+
+    def put(y, x, text, attr=0):
+        try:
+            stdscr.addstr(y, x, text, attr)
+        except curses.error:
+            pass
+
+    lines = [
+        ("GAME OVER", food_attr),
+        (f"Score: {game.score}", score_attr),
+        ("r = try again   q = quit", 0),
+    ]
+    y = top + 2 + max(0, (rows - len(lines)) // 2)
+    for i, (text, attr) in enumerate(lines):
+        text = text[: cols * 2]
+        put(y + i, left + 1 + max(0, (cols * 2 - len(text)) // 2), text, attr)
+    stdscr.refresh()
+
+
+def wait_for_restart(stdscr, game, rows, cols, top, left, attrs):
+    """Block until the player presses r (restart) or q (quit)."""
+    while True:
+        key = stdscr.getch()
+        if key == ord("q"):
+            return False
+        if key in (ord("r"), 10, 13, curses.KEY_ENTER):
+            return True
+        time.sleep(0.05)
+
+
 def run(stdscr):
     curses.curs_set(0)
     stdscr.nodelay(True)
     attrs = init_colors()
     game = Game(20, 30)
     tick = 0.12
-    while game.alive:
+    while True:
         term_h, term_w = stdscr.getmaxyx()
         rows = min(max(term_h - 4, 5), 20)
         cols = min(max((term_w - 4) // 2, 5), 30)
         if (rows, cols) != (game.rows, game.cols):
             fresh = Game(rows, cols)
-            fresh.snake, fresh.direction, fresh.score = game.snake, game.direction, game.score
-            fresh.food = fresh._place_food()
+            if game.alive:
+                fresh.snake, fresh.direction, fresh.score = game.snake, game.direction, game.score
             game = fresh
         top, left = layout(term_h, term_w, rows, cols)
+        if not game.alive:
+            stdscr.erase()
+            draw(stdscr, game, rows, cols, top, left, attrs)
+            draw_game_over(stdscr, game, rows, cols, top, left, attrs)
+            if not wait_for_restart(stdscr, game, rows, cols, top, left, attrs):
+                return game.score
+            game = Game(rows, cols)
+            continue
         start = time.time()
         while True:
             key = stdscr.getch()
@@ -146,7 +187,6 @@ def run(stdscr):
         stdscr.erase()
         draw(stdscr, game, rows, cols, top, left, attrs)
         time.sleep(max(0, tick - (time.time() - start)))
-    return game.score
 
 
 if __name__ == "__main__":
