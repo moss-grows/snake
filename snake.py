@@ -32,10 +32,10 @@ class Game:
             return
         dr, dc = DIRS[self.direction]
         hr, hc = self.snake[0]
-        head = (hr + dr, hc + dc)
+        head = ((hr + dr) % self.rows, (hc + dc) % self.cols)
         eating = head == self.food
         body = self.snake if eating else self.snake[:-1]
-        if not (0 <= head[0] < self.rows and 0 <= head[1] < self.cols) or head in body:
+        if head in body:
             self.alive = False
             return
         self.snake.insert(0, head)

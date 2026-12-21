@@ -15,9 +15,28 @@ def test_eat_grows():
     g = make(); hr, hc = g.snake[0]; g.food = (hr, hc + 1); g.step()
     assert g.score == 1 and len(g.snake) == 4 and g.food not in g.snake
 
-def test_wall_kills():
-    g = make()
-    for _ in range(10): g.step()
+def test_wraps_right_to_left():
+    g = make(); g.food = (0, 0)
+    hr, hc = g.snake[0]
+    g.direction = "RIGHT"
+    for _ in range(10 - hc):
+        g.step()
+        assert g.alive
+    assert g.snake[0] == (hr, 0)
+
+def test_wraps_vertically():
+    g = make(); g.food = (0, 0)
+    hr, hc = g.snake[0]
+    g.direction = "DOWN"
+    for _ in range(10 - hr):
+        g.step()
+        assert g.alive
+    assert g.snake[0] == (0, hc)
+
+def test_wrap_into_self_kills():
+    g = make(); g.food = (0, 0)
+    g.snake = [(5, 9), (5, 8), (5, 7), (6, 7), (6, 8), (6, 9), (5, 0), (6, 0)]
+    g.direction = "RIGHT"; g.step()
     assert not g.alive
 
 def test_self_collision():
